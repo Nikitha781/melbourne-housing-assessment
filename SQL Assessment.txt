@@ -1,0 +1,56 @@
+-- SQL Assessment
+
+-- 1. Find all properties priced above their suburb's average price.
+
+SELECT
+    Suburb,
+    Address,
+    Type,
+    Rooms,
+    Price,
+    AVG(Price) OVER (PARTITION BY Suburb) AS SuburbAvgPrice
+FROM melb_data
+WHERE Price > AVG(Price) OVER (PARTITION BY Suburb)
+ORDER BY Suburb, Price DESC;
+
+
+-- 2. Compare each suburb's first sale price to its last sale price.
+
+WITH ranked AS (
+    SELECT
+        Suburb,
+        Price,
+        Date,
+        ROW_NUMBER() OVER (PARTITION BY Suburb ORDER BY Date) AS rn_asc,
+        ROW_NUMBER() OVER (PARTITION BY Suburb ORDER BY Date DESC) AS rn_desc
+    FROM melb_data
+)
+SELECT
+    Suburb,
+    MAX(CASE WHEN rn_asc = 1 THEN Price END) AS FirstPrice,
+    MAX(CASE WHEN rn_desc = 1 THEN Price END) AS LastPrice,
+    MAX(CASE WHEN rn_desc = 1 THEN Price END) -
+    MAX(CASE WHEN rn_asc = 1 THEN Price END) AS PriceDiff
+FROM ranked
+GROUP BY Suburb;
+
+
+
+
+-- 3. For each region, find the top 5 real estate agents by total revenue
+
+SELECT *
+FROM (
+    SELECT
+        Regionname,
+        SellerG AS Agent,
+        SUM(Price) AS TotalRevenue,
+        RANK() OVER (
+            PARTITION BY Regionname
+            ORDER BY SUM(Price) DESC
+        ) AS Rank
+    FROM melb_data
+    GROUP BY Regionname, SellerG
+) t
+WHERE Rank <= 5
+ORDER BY Regionname, Rank;
